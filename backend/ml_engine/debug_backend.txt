@@ -1,0 +1,28 @@
+Received image data length: 181706
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\skill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 136263
+Received image data length: 159466
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\skill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 119582
+Received image data length: 161754
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 121299
+Received image data length: 110498
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_kinase.png, size: 82856
+Received image data length: 143298
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_protease.png, size: 107457
+Received image data length: 111998
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\skill\skilldc\backend\ml_engine\reports\temp_kinase.png, size: 83982
+Received image data length: 118186
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_kinase.png, size: 88623
+Received image data length: 183014
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 137244
+Received image data length: 183014
+Received image data length: 183014
+Received image data length: 183014
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 137244
+Received image data length: 183014
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 137244
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 137244
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\SKill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 137244
+Received image data length: 153218
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\skill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 114896
+Received image data length: 153218
+Saved temp image to: C:\Users\Harsha\OneDrive\Desktop\skill\skilldc\backend\ml_engine\reports\temp_thrombin.png, size: 114896

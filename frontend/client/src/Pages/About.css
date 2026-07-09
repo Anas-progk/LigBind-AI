@@ -1,0 +1,125 @@
+.about-container {
+  min-height: 100vh;
+  padding: 120px 0;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+
+/* Light overlay only — NOT full white box */
+.about-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.15); 
+  backdrop-filter: blur(2px);
+}
+
+.about-content {
+  width: 90%;
+  max-width: 1000px;       /* prevents stretching too wide */
+  margin: 0 auto;          /* centers horizontally */
+  position: relative;
+  z-index: 2;
+  padding: 40px;
+  border-radius: 12px;
+  text-align: center;      /* centers text inside */
+}
+
+
+
+/* TITLE */
+.about-title {
+  font-size: 3.5rem;
+  font-weight: 800;
+  text-align: center;
+  color: #6a4bc8;  /* soft purple */
+  margin-bottom: 1rem;
+}
+
+/* SUBTITLE */
+.about-subtitle {
+  font-size: 1.2rem;
+  text-align: center;
+  margin-bottom: 2.5rem;
+  color: #3a3a6d; /* deep navy */
+}
+
+/* INFO CARD */
+.about-info-card {
+  background: rgba(255, 255, 255, 0.25);
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 2rem;
+  backdrop-filter: blur(5px);
+}
+
+.about-info-card h2 {
+  color: #6a4bc8;
+}
+
+.about-info-card p {
+  color: #4f4f4f;
+}
+
+/* BUTTONS */
+.about-buttons {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 2rem;
+}
+
+.about-buttons {
+  display: flex;
+  gap: 25px;            /* ⬅️ more spacing between buttons */
+  margin: 20px 0 40px;
+  justify-content: center;
+}
+
+.about-buttons button {
+  padding: 14px 28px;   /* ⬅️ increased size */
+  font-size: 1.05rem;   /* ⬅️ bigger text */
+  border-radius: 10px;  /* ⬅️ smoother corners */
+  background: #e8f1ff;
+  border: 1px solid #aac7ff;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s ease;
+  color: #236bb0;
+}
+
+.about-buttons button:hover {
+  background: #d6e7ff;
+  transform: translateY(-2px);
+}
+
+
+.about-buttons button:hover {
+  background: #d2ecff;
+}
+
+/* FEATURES */
+.about-features {
+  display: flex;
+  gap: 20px;
+  margin-top: 2rem;
+}
+
+.feature-card {
+  background: rgba(255, 255, 255, 0.3);
+  padding: 20px;
+  border-radius: 12px;
+  flex: 1;
+  backdrop-filter: blur(4px);
+}
+
+.feature-card h3 {
+  color: #0b728a; /* teal title */
+}
+
+.feature-card p {
+  color: #4f4f4f;
+}
+.page-container {
+  margin-top: 80px; /* space for navbar */
+}

@@ -1,0 +1,83 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Conda
+conda-meta/
+
+# VS Code
+.vscode/
+
+# React
+node_modules/
+dist/
+
+# Environment variables
+.env
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python cache
+.pytest_cache/
+
+# Build
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model checkpoints
+*.h5
+*.pth
+*.pt
+*.ckpt
+
+# Docking outputs
+*.pdbqt
+*.dlg
+*.map
+*.glg
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Environment variables
+.env
+
+# Node
+node_modules/
+**/node_modules/
+
+# React/Vite
+dist/
+**/dist/
+
+# Logs
+*.log
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ML models
+*.pkl
+
+# Zip archives
+*.zip
