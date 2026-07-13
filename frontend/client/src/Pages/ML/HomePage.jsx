@@ -47,7 +47,7 @@ export default function HomePage() {
     setLoadingPred(true);
     try {
       // Fetch LogP
-      const resLogP = await fetch("http://localhost:8000/api/logp", {
+      const resLogP = await fetch("/api/logp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ smiles: smilesInput }),
@@ -55,7 +55,7 @@ export default function HomePage() {
       const dataLogP = await resLogP.json();
 
       // Fetch pIC50
-      const resPic50 = await fetch("http://localhost:8000/api/pic50", {
+      const resPic50 = await fetch("/api/pic50", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ smiles: smilesInput }),
@@ -140,7 +140,7 @@ export default function HomePage() {
     if (!smiles) return alert("Enter SMILES first!");
 
     try {
-      const res = await fetch("http://localhost:8000/api/save_ligand_pdb", {
+      const res = await fetch("/api/save_ligand_pdb", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ smiles }),
@@ -162,11 +162,11 @@ export default function HomePage() {
 
   const downloadLigandPDB = () => {
     if (!generatedLigandFile) return alert("Generate PDB first!");
-    window.open(`http://localhost:8000/api/download_ligand/${generatedLigandFile}`, "_blank");
+    window.open(`/api/download_ligand/${generatedLigandFile}`, "_blank");
   };
 
   const downloadProteinPDB = () => {
-    window.open(`http://localhost:8000/api/download_protein/${protein}`, "_blank");
+    window.open(`/api/download_protein/${protein}`, "_blank");
   };
 
   return (

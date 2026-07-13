@@ -12,7 +12,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.pagesizes import letter
 from rdkit import Chem
-from .docking_utils import smiles_to_pdb_file
+from .docking_utils import smiles_to_pdb_file, dock_with_structures
 
 # Add parent directory to sys.path to import tasks
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -96,14 +96,18 @@ def generate_summary(logP_pred, pic50_pred, affinities):
 # ============================================
 
 def predict_logp_and_pic50(smiles: str):
-    # Offload to Celery and wait for result
     task = predict_ml_properties.delay(smiles)
     try:
-        # Wait up to 10 seconds (should be fast)
         logP_pred, pic50_pred = task.get(timeout=10)
         return logP_pred, pic50_pred
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prediction task failed: {str(e)}")
+    except Exception as celery_error:
+        try:
+            return predict_ml_properties.run(smiles)
+        except Exception as direct_error:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Prediction failed. Celery: {celery_error}; direct fallback: {direct_error}"
+            )
 
 # ============================================
 # ROUTES
@@ -205,39 +209,39 @@ async def api_pic50(req: SMILESRequest):
 @router.post("/api/docking")
 async def api_docking(req: DockingRequest):
     try:
-        # 1. Get Docking Results (Full structures) via Celery
-        dock_task = run_docking.delay(req.smiles, with_structures=True)
-        docking_data = dock_task.get(timeout=120) # Docking with optimization is slower
-        
-        # 2. Get Predictions (LogP, pIC50) via Celery
-        logP_pred, pic50_pred = predict_logp_and_pic50(req.smiles)
+        smiles = req.smiles.strip()
+        protein = req.protein.strip().lower()
 
-        # 3. Inject predictions
-        binding_affinity = {}
-        for protein_name, data in docking_data.items():
-            if isinstance(data, dict):
-                data["logP"] = logP_pred
-                data["pIC50"] = pic50_pred
-                if "affinity" in data:
-                    binding_affinity[protein_name] = data["affinity"]
-        
-        # 4. Store
+        docking_data = dock_with_structures(smiles, protein=protein)
+        selected = docking_data.get(protein)
+        if not selected or selected.get("affinity") is None:
+            raise RuntimeError(f"Docking produced no affinity for {protein}")
+
+        logP_pred, pic50_pred = predict_logp_and_pic50(smiles)
+        selected["logP"] = logP_pred
+        selected["pIC50"] = pic50_pred
+
         prediction_data = {
-            "smiles": req.smiles,
+            "smiles": smiles,
+            "protein": protein,
             "logp": logP_pred,
             "pic50": pic50_pred,
             "docking_data": docking_data,
-            "binding_affinity": binding_affinity,
+            "binding_affinity": {protein: selected["affinity"]},
             "timestamp": datetime.utcnow().isoformat()
         }
-        
-        await db['predictions'].insert_one(prediction_data.copy())
-        await redis_client.setex(
-            f"prediction:{req.smiles}",
-            3600,
-            json.dumps(prediction_data, default=str)
-        )
 
+        try:
+            await db['predictions'].insert_one(prediction_data.copy())
+            await redis_client.setex(
+                f"prediction:{smiles}:{protein}",
+                3600,
+                json.dumps(prediction_data, default=str)
+            )
+        except Exception as persist_error:
+            print(f"[Docking] persistence failed, returning live docking result anyway: {persist_error}")
+
+        print(f"[Docking] completed smiles={smiles} protein={protein} affinity={selected['affinity']}")
         return docking_data
     except Exception as e:
         print("DOCKING CRASHED:")

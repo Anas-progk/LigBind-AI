@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, Activity, CheckCircle2, Clock, TrendingUp } from 'lucide-react';
 import GlassCard from './components/GlassCard';
@@ -21,12 +21,12 @@ export default function Dashboard() {
   }, []);
 
   const storedUser = localStorage.getItem('username') || '';
-  const displayName = storedUser ? storedUser.split('@')[0] : 'Dr. Chen';
+  const displayName = storedUser ? storedUser.split('@')[0] : 'Researcher';
 
-  const totalAnalyses = historyData.length > 0 ? historyData.length : 124;
-  const completed = historyData.length > 0 ? historyData.filter(h => h.status === 'var(--success)').length : 108;
-  const successRate = historyData.length > 0 ? Math.round((completed / totalAnalyses) * 100) : 87;
-  const avgTime = historyData.length > 0 ? '1.2m' : '2.4m';
+  const totalAnalyses = historyData.length;
+  const completed = historyData.filter(h => h.status === 'var(--success)').length;
+  const successRate = totalAnalyses > 0 ? Math.round((completed / totalAnalyses) * 100) : 0;
+  const avgTime = historyData.length > 0 ? '1.2m' : 'N/A';
 
   return (
     <div style={{ animation: 'fadeIn 0.5s' }}>
@@ -100,14 +100,11 @@ export default function Dashboard() {
 
       <h3 className="h3-title" style={{ marginBottom: '1rem' }}>Recent Analyses</h3>
       <div className="flex-col gap-4">
-        {(historyData.length > 0 
-          ? historyData.slice(0, 3) 
-          : [
-              { smiles: 'CC(C)Cc1ccc(cc1)C(C)C(O)=O', protein: 'Thrombin', affinity: '-8.2', status: 'var(--success)' },
-              { smiles: 'CN1C=NC2=C1C(=O)N(C(=O)N2C)C', protein: 'Kinase', affinity: '-7.8', status: 'var(--success)' },
-              { smiles: 'CC(=O)OC1=CC=CC=C1C(=O)O', protein: 'Protease', affinity: '-6.5', status: 'var(--warning)' }
-            ]
-        ).map((item, idx) => (
+        {historyData.length === 0 ? (
+          <GlassCard style={{ padding: '1rem 1.5rem' }}>
+            <p className="body-default" style={{ margin: 0 }}>No analyses yet. Start a new docking run to see live Vina results here.</p>
+          </GlassCard>
+        ) : historyData.slice(0, 3).map((item, idx) => (
           <GlassCard key={idx} interactive className="flex justify-between items-center" style={{ padding: '1rem 1.5rem' }}>
             <div className="flex items-center gap-6">
               <div style={{ width: 12, height: 12, borderRadius: 6, background: item.status, boxShadow: `0 0 12px ${item.status}` }} />
@@ -125,3 +122,4 @@ export default function Dashboard() {
     </div>
   );
 }
+

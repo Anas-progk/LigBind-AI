@@ -98,7 +98,7 @@ export default function DockingPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("http://localhost:8000/api/docking", {
+      const res = await fetch("/api/docking", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ smiles, protein: activeProtein }),
@@ -303,7 +303,7 @@ ${explanation}
         const base64data = reader.result; // This includes "data:image/png;base64,..."
         console.log("Base64 length:", base64data.length);
 
-        const res = await fetch("http://localhost:8000/api/docking_report", {
+        const res = await fetch("/api/docking_report", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

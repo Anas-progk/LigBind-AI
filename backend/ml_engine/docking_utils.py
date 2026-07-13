@@ -1,22 +1,15 @@
-# ================================================
-# 🚀 DOCKING PIPELINE (RDKit 3D + Meeko + Vina)
-# SMILES → 3D Mol → PDBQT (Meeko) → Vina → Affinities
-# ================================================
-
 import os
 import subprocess
-import tempfile
+import uuid
 import shutil
 
 from rdkit import Chem
 from rdkit.Chem import AllChem
 from meeko import MoleculePreparation
 
-# ================================================
-# 1) CONFIGURATION
-# ================================================
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TEMP_ROOT = os.path.join(BASE_DIR, "temp")
+os.makedirs(TEMP_ROOT, exist_ok=True)
 VINA_EXE = os.path.join(BASE_DIR, "vina", "vina.exe")
 
 RECEPTORS = {
@@ -37,49 +30,67 @@ RECEPTORS = {
     },
 }
 
-# ================================================
-# 2) SMILES → 3D RDKit Mol → PDBQT (Meeko)
-# ================================================
+
+def make_work_dir(prefix: str):
+    path = os.path.join(TEMP_ROOT, f"{prefix}_{uuid.uuid4().hex}")
+    os.makedirs(path, exist_ok=False)
+    return path
+
+
+def selected_receptors(protein: str | None = None):
+    if protein is None:
+        return RECEPTORS.items()
+    if protein not in RECEPTORS:
+        valid = ", ".join(RECEPTORS.keys())
+        raise ValueError(f"Unknown protein '{protein}'. Expected one of: {valid}")
+    return [(protein, RECEPTORS[protein])]
+
 
 def smiles_to_pdbqt_meeko(smiles: str, pdbqt_path: str) -> bool:
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError("Invalid SMILES")
+
+    mol = Chem.AddHs(mol)
+    params = AllChem.ETKDGv3()
+    if AllChem.EmbedMolecule(mol, params) != 0:
+        raise RuntimeError("RDKit failed to generate a 3D ligand conformation")
+
     try:
-        mol = Chem.MolFromSmiles(smiles)
-        if mol is None:
-            print("[ERROR] Invalid SMILES")
-            return False
+        AllChem.UFFOptimizeMolecule(mol)
+    except Exception as exc:
+        print(f"[WARN] UFF optimization failed: {exc}")
 
-        mol = Chem.AddHs(mol)
+    if not hasattr(mol, "HasQuery"):
+        mol.HasQuery = lambda: False
 
-        params = AllChem.ETKDGv3()
-        if AllChem.EmbedMolecule(mol, params) != 0:
-            print("[ERROR] Embedding 3D failed")
-            return False
+    prep = MoleculePreparation()
+    prep.prepare(mol)
+    pdbqt_string = prep.write_pdbqt_string()
 
-        try:
-            AllChem.UFFOptimizeMolecule(mol)
-        except:
-            print("[WARN] UFF optimization failed")
+    with open(pdbqt_path, "w", encoding="utf-8") as f:
+        f.write(pdbqt_string)
 
-        prep = MoleculePreparation()
-        prep.prepare(mol)
-        pdbqt_string = prep.write_pdbqt_string()
+    return True
 
-        with open(pdbqt_path, "w") as f:
-            f.write(pdbqt_string)
 
-        return True
+def parse_vina_affinity(stdout: str):
+    for line in stdout.splitlines():
+        line = line.strip()
+        if line.startswith("1 "):
+            return float(line.split()[1])
+    return None
 
-    except Exception as e:
-        print("[ERROR] Meeko failed:", e)
-        return False
-
-# ================================================
-# 3) RUN AUTODOCK VINA AND PARSE AFFINITY
-# ================================================
 
 def run_vina(receptor_pdbqt, ligand_pdbqt, center, size, out_dir, tag):
-    out_pdbqt = os.path.join(out_dir, f"out_{tag}.pdbqt")
+    if not os.path.exists(VINA_EXE):
+        raise FileNotFoundError(f"Vina executable not found: {VINA_EXE}")
+    if not os.path.exists(receptor_pdbqt):
+        raise FileNotFoundError(f"Receptor PDBQT not found: {receptor_pdbqt}")
+    if not os.path.exists(ligand_pdbqt):
+        raise FileNotFoundError(f"Ligand PDBQT not found: {ligand_pdbqt}")
 
+    out_pdbqt = os.path.join(out_dir, f"out_{tag}.pdbqt")
     cx, cy, cz = center
     sx, sy, sz = size
 
@@ -96,14 +107,13 @@ def run_vina(receptor_pdbqt, ligand_pdbqt, center, size, out_dir, tag):
         "--out", out_pdbqt,
     ]
 
-    print("\n[DEBUG] Vina command:")
-    print(" ".join(cmd), "\n")
-
+    print(f"[Vina] Running {tag}: {' '.join(cmd)}")
     result = subprocess.run(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True
+        text=True,
+        timeout=180,
     )
 
     print("[Vina STDOUT]:")
@@ -112,37 +122,24 @@ def run_vina(receptor_pdbqt, ligand_pdbqt, center, size, out_dir, tag):
     print(result.stderr)
 
     if result.returncode != 0:
-        print("[ERROR] Vina failed:", tag)
-        return None
+        raise RuntimeError(f"Vina failed for {tag}: {result.stderr or result.stdout}")
 
-    # parse affinity
-    for line in result.stdout.splitlines():
-        line = line.strip()
-        if line.startswith("1 "):
-            try:
-                return float(line.split()[1])
-            except:
-                return None
+    affinity = parse_vina_affinity(result.stdout)
+    if affinity is None:
+        raise RuntimeError(f"Vina completed for {tag}, but no affinity score was found in stdout")
 
-    return None
+    return affinity, out_pdbqt
 
-# ================================================
-# 4) GET BINDING AFFINITIES (NO STRUCTURES)
-# ================================================
 
-def get_binding_affinities(smiles: str) -> dict:
-    tmp = tempfile.mkdtemp(prefix="dock_")
+def get_binding_affinities(smiles: str, protein: str | None = None) -> dict:
+    tmp = make_work_dir("dock")
     try:
         ligand_path = os.path.join(tmp, "ligand.pdbqt")
-
-        if not smiles_to_pdbqt_meeko(smiles, ligand_path):
-            return {"error": "Failed to generate ligand PDBQT"}
+        smiles_to_pdbqt_meeko(smiles, ligand_path)
 
         results = {}
-        for name, info in RECEPTORS.items():
-            print(f"[DEBUG] Running {name}")
-
-            aff = run_vina(
+        for name, info in selected_receptors(protein):
+            affinity, _ = run_vina(
                 receptor_pdbqt=info["pdbqt"],
                 ligand_pdbqt=ligand_path,
                 center=info["center"],
@@ -150,33 +147,22 @@ def get_binding_affinities(smiles: str) -> dict:
                 out_dir=tmp,
                 tag=name,
             )
-            results[name] = aff
+            results[name] = affinity
 
         return results
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-# ================================================
-# 5) DOCK WITH STRUCTURES (FIXED VERSION)
-# ================================================
 
-def dock_with_structures(smiles: str):
-    tmp = tempfile.mkdtemp(prefix="dock_struct_")
-
+def dock_with_structures(smiles: str, protein: str | None = None):
+    tmp = make_work_dir("dock_struct")
     try:
         ligand_path = os.path.join(tmp, "ligand.pdbqt")
-
-        if not smiles_to_pdbqt_meeko(smiles, ligand_path):
-            return {"error": "Failed to generate ligand PDBQT"}
+        smiles_to_pdbqt_meeko(smiles, ligand_path)
 
         results = {}
-
-        for name, info in RECEPTORS.items():
-            print(f"\n[DEBUG] Docking for {name}")
-
-            out_pdbqt = os.path.join(tmp, f"out_{name}.pdbqt")
-
-            affinity = run_vina(
+        for name, info in selected_receptors(protein):
+            affinity, out_pdbqt = run_vina(
                 receptor_pdbqt=info["pdbqt"],
                 ligand_pdbqt=ligand_path,
                 center=info["center"],
@@ -185,37 +171,29 @@ def dock_with_structures(smiles: str):
                 tag=name,
             )
 
-            # receptor PDB (visualization)
             pdb_file = os.path.join(BASE_DIR, "proteins", f"{name}.pdb")
+            receptor_text = ""
             if os.path.exists(pdb_file):
-                with open(pdb_file) as f:
+                with open(pdb_file, encoding="utf-8") as f:
                     receptor_text = f.read()
-            else:
-                print("[WARN] Missing PDB for", name)
-                receptor_text = ""
 
-            # docked ligand PDBQT
             docked_ligand_text = ""
             if os.path.exists(out_pdbqt):
-                with open(out_pdbqt) as f:
+                with open(out_pdbqt, encoding="utf-8") as f:
                     docked_ligand_text = f.read()
 
             results[name] = {
+                "smiles": smiles,
+                "protein": name,
                 "affinity": affinity,
                 "receptor_pdb": receptor_text,
                 "ligand_pdbqt": docked_ligand_text,
             }
 
         return results
-
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-
-# ================================================
-#  SAVE LIGAND AS PDB (RDKit 3D + UFF)
-# ================================================
-from rdkit.Chem import AllChem
 
 def smiles_to_pdb_file(smiles: str, out_path: str) -> bool:
     try:
@@ -225,19 +203,16 @@ def smiles_to_pdb_file(smiles: str, out_path: str) -> bool:
 
         mol = Chem.AddHs(mol)
         params = AllChem.ETKDGv3()
-
         if AllChem.EmbedMolecule(mol, params) != 0:
             return False
 
         try:
             AllChem.UFFOptimizeMolecule(mol)
-        except:
+        except Exception:
             pass
 
         Chem.MolToPDBFile(mol, out_path)
         return True
-
     except Exception as e:
         print("[ERROR] Failed to save ligand PDB:", e)
         return False
-

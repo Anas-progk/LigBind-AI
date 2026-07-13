@@ -1,83 +1,92 @@
+# =========================
 # Python
+# =========================
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
 *.pyd
-*.db
+.pytest_cache/
 
-# Virtual environments
+# Virtual Environments
 venv/
-env/
 .venv/
-
-# Conda
+env/
 conda-meta/
 
-# VS Code
-.vscode/
-
-# React
-node_modules/
-dist/
-
-# Environment variables
+# =========================
+# Environment Variables
+# =========================
 .env
+*.env
 
-# Logs
-*.log
+# =========================
+# Node.js / React
+# =========================
+node_modules/
+**/node_modules/
 
-# OS
+dist/
+**/dist/
+
+# =========================
+# IDE
+# =========================
+.vscode/
+.idea/
+
+# =========================
+# Operating System
+# =========================
 .DS_Store
 Thumbs.db
 
-# Python cache
-.pytest_cache/
+# =========================
+# Logs
+# =========================
+*.log
 
+# =========================
 # Build
+# =========================
 build/
 
+# =========================
 # Jupyter
+# =========================
 .ipynb_checkpoints/
 
-# Model checkpoints
+# =========================
+# Machine Learning
+# =========================
+*.pkl
+*.joblib
 *.h5
 *.pth
 *.pt
 *.ckpt
+*.onnx
 
-# Docking outputs
-*.pdbqt
+# =========================
+# Archives
+# =========================
+*.zip
+*.rar
+*.7z
+*.tar
+*.gz
+
+# =========================
+# Docking Output Files
+# (generated after docking)
+# =========================
 *.dlg
 *.map
 *.glg
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
 
-# Environment variables
-.env
+# Generated ligand files
+*_ligand.pdbqt
+output*.pdbqt
 
-# Node
-node_modules/
-**/node_modules/
-
-# React/Vite
-dist/
-**/dist/
-
-# Logs
-*.log
-
-# VS Code
-.vscode/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# ML models
-*.pkl
-
-# Zip archives
-*.zip
+# Temporary molecules
+*.mol2
+*.tmp

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as NGL from 'ngl';
 import { ArrowLeft, Download, RotateCcw, RotateCw, ZoomIn, Layers, Maximize2, X } from 'lucide-react';
@@ -27,9 +27,7 @@ export default function Results() {
       setResults(parsed);
       setTimeout(() => initViewer(parsed[p] || Object.values(parsed)[0]), 100);
     } else {
-      // Mock for development seeing UI without backend
-      setResults({ [p]: { affinity: -8.2, ligand_pdbqt: '', receptor_pdb: '' } });
-      setTimeout(() => initViewer(null), 100);
+      setResults(null);
     }
     
     return () => {
@@ -54,9 +52,6 @@ export default function Results() {
       const recURL = URL.createObjectURL(recBlob);
       const recObj = await stage.loadFile(recURL, { ext: "pdb" });
       recObj.addRepresentation("cartoon", { colorScheme: "chainname", opacity: 0.95 });
-    } else {
-      // Mock placeholder structure if no data
-      stage.loadFile("rcsb://1crn").then(o => o.addRepresentation("cartoon"));
     }
 
     if (proteinData && proteinData.ligand_pdbqt) {
@@ -87,10 +82,12 @@ export default function Results() {
     }
   };
 
-  const affinity = results?.[protein]?.affinity || -8.2;
-  const isStrong = affinity <= -7;
-  const isModerate = affinity > -7 && affinity <= -5;
-  const efficiency = 0.38; 
+  const activeResult = results?.[protein] || (results ? Object.values(results)[0] : null);
+  const affinity = activeResult?.affinity;
+  const hasAffinity = typeof affinity === 'number';
+  const isStrong = hasAffinity && affinity <= -7;
+  const isModerate = hasAffinity && affinity > -7 && affinity <= -5;
+  const efficiency = activeResult?.efficiency ?? null;
 
   const ViewerControls = () => (
     <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -134,7 +131,7 @@ export default function Results() {
           <GlassCard>
             <div className="uppercase-label" style={{ marginBottom: '1rem' }}>Binding Affinity</div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-              <span style={{ fontSize: '3.75rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>{affinity}</span>
+              <span style={{ fontSize: '3.75rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>{hasAffinity ? affinity : 'N/A'}</span>
               <span className="h3-title" style={{ color: 'var(--text-secondary)' }}>kcal/mol</span>
             </div>
             <div style={{ marginTop: '1rem', background: isStrong ? 'rgba(34,197,94,0.15)' : (isModerate ? 'rgba(245,158,11,0.15)' : 'rgba(239,68,68,0.15)'), color: isStrong ? 'var(--success)' : (isModerate ? 'var(--warning)' : 'var(--error)'), padding: '0.5rem 1rem', borderRadius: '0.5rem', display: 'inline-block', fontWeight: 600 }}>
@@ -145,9 +142,9 @@ export default function Results() {
 
           <GlassCard>
             <div className="uppercase-label" style={{ marginBottom: '1rem' }}>Ligand Efficiency</div>
-            <div style={{ fontSize: '3rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>{efficiency}</div>
+            <div style={{ fontSize: '3rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>{efficiency ?? 'N/A'}</div>
             <div style={{ width: '100%', height: 12, background: 'var(--border-light)', marginTop: '1rem', borderRadius: 6, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${efficiency * 100}%`, background: 'linear-gradient(to right, var(--accent-cyan), var(--accent-purple))' }} />
+              <div style={{ height: '100%', width: `${efficiency ? efficiency * 100 : 0}%`, background: 'linear-gradient(to right, var(--accent-cyan), var(--accent-purple))' }} />
             </div>
           </GlassCard>
 
@@ -156,15 +153,15 @@ export default function Results() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><div style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--success)' }} /> LogP</span>
-                <span style={{ fontWeight: 'bold' }}>3.42</span>
+                <span style={{ fontWeight: 'bold' }}>{activeResult?.logP?.toFixed ? activeResult.logP.toFixed(2) : activeResult?.logP ?? 'N/A'}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><div style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--accent-cyan)' }} /> pIC50</span>
-                <span style={{ fontWeight: 'bold' }}>7.8</span>
+                <span style={{ fontWeight: 'bold' }}>{activeResult?.pIC50?.toFixed ? activeResult.pIC50.toFixed(2) : activeResult?.pIC50 ?? 'N/A'}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><div style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--accent-purple)' }} /> Mol. Weight</span>
-                <span style={{ fontWeight: 'bold' }}>342.4</span>
+                <span style={{ fontWeight: 'bold' }}>{activeResult?.mw ?? 'N/A'}</span>
               </div>
             </div>
           </GlassCard>
@@ -225,3 +222,4 @@ export default function Results() {
     </div>
   );
 }
+

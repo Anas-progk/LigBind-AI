@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Beaker, Target, BrainCircuit, Atom, ArrowRight, Loader2, Sparkles, Info } from 'lucide-react';
@@ -15,7 +15,7 @@ const steps = [
   { label: 'Results', icon: Atom },
 ];
 
-const mockSample = "CC(C)Cc1ccc(cc1)C(C)C(O)=O";
+const sampleSmiles = "CC(C)Cc1ccc(cc1)C(C)C(O)=O";
 
 export default function AnalysisWorkflow() {
   const navigate = useNavigate();
@@ -31,7 +31,7 @@ export default function AnalysisWorkflow() {
   const [isDocking, setIsDocking] = useState(false);
   
   // Results
-  const [predictions, setPredictions] = useState({ logP: null, pic50: null, mw: 342.4 }); // mw mock
+  const [predictions, setPredictions] = useState({ logP: null, pic50: null, mw: null });
 
   const goBack = () => {
     if (currentStep > 0) setCurrentStep(c => c - 1);
@@ -65,24 +65,31 @@ export default function AnalysisWorkflow() {
   const runPredictions = async () => {
     setIsPredicting(true);
     try {
-      const resLogP = await fetch("http://localhost:8000/api/logp", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ smiles }),
+      const resLogP = await fetch("/api/logp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ smiles }),
       });
-      const dataLogP = await resLogP.json().catch(() => ({ logP: 3.42 }));
+      if (!resLogP.ok) throw new Error(await resLogP.text());
+      const dataLogP = await resLogP.json();
 
-      const resPic50 = await fetch("http://localhost:8000/api/pic50", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ smiles }),
+      const resPic50 = await fetch("/api/pic50", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ smiles }),
       });
-      const dataPic50 = await resPic50.json().catch(() => ({ pIC50: 7.8 }));
-      
+      if (!resPic50.ok) throw new Error(await resPic50.text());
+      const dataPic50 = await resPic50.json();
+
       setPredictions({
-        logP: dataLogP.logP?.toFixed(2) || 3.42,
-        pic50: dataPic50.pIC50?.toFixed(2) || dataPic50.pic50?.toFixed(2) || 7.8,
-        mw: 342.4
+        logP: Number(dataLogP.logP).toFixed(2),
+        pic50: Number(dataPic50.pIC50 ?? dataPic50.pic50).toFixed(2),
+        mw: null
       });
     } catch (e) {
       console.error(e);
-      setPredictions({ logP: 3.42, pic50: 7.8, mw: 342.4 });
+      alert(`Prediction failed: ${e.message || e}`);
+      setPredictions({ logP: null, pic50: null, mw: null });
     } finally {
       setIsPredicting(false);
     }
@@ -93,61 +100,47 @@ export default function AnalysisWorkflow() {
     setIsDocking(true);
     localStorage.setItem("docking_active_protein", protein);
     try {
-      const res = await fetch("http://localhost:8000/api/docking", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ smiles, protein }),
+      const res = await fetch("/api/docking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ smiles, protein }),
       });
-      if (!res.ok) throw new Error("Docking failed");
+      if (!res.ok) throw new Error(await res.text());
+
       const json = await res.json();
+      const selectedResult = json[protein] || Object.values(json)[0];
+      if (!selectedResult || selectedResult.affinity === null || selectedResult.affinity === undefined) {
+        throw new Error("Docking completed, but no Vina affinity was returned.");
+      }
+
       localStorage.setItem("docking_results", JSON.stringify(json));
-      
-      // Save to History using the properties
+
       const historyStr = localStorage.getItem('ligbind_history') || '[]';
       let historyLogs = [];
       try { historyLogs = JSON.parse(historyStr); } catch(e){}
-      
+
       const newEntry = {
         id: Date.now(),
-        smiles: smiles,
-        protein: protein,
-        affinity: json[protein]?.affinity || -8.2,
+        smiles,
+        protein,
+        affinity: selectedResult.affinity,
         efficiency: 0.38,
         date: new Date().toISOString().split('T')[0],
         status: 'var(--success)',
         mw: predictions.mw
       };
-      
+
       historyLogs.unshift(newEntry);
-      localStorage.setItem('ligbind_history', JSON.stringify(historyLogs));
-      
-      // Delay for progress bar effect
-      setTimeout(() => {
-        setIsDocking(false);
-        navigate('/ui/results');
-      }, 3000);
-    } catch (e) {
-      console.error(e);
-      alert("Docking server not running, showing mock transition...");
-      
-      // Also save mock to history
-      const historyStr = localStorage.getItem('ligbind_history') || '[]';
-      let historyLogs = [];
-      try { historyLogs = JSON.parse(historyStr); } catch(e){}
-      historyLogs.unshift({
-        id: Date.now(),
-        smiles: smiles,
-        protein: protein,
-        affinity: -8.2,
-        efficiency: 0.38,
-        date: new Date().toISOString().split('T')[0],
-        status: 'var(--success)',
-        mw: predictions.mw
-      });
       localStorage.setItem('ligbind_history', JSON.stringify(historyLogs));
 
       setTimeout(() => {
         setIsDocking(false);
         navigate('/ui/results');
-      }, 3000);
+      }, 1000);
+    } catch (e) {
+      console.error(e);
+      alert(`Docking failed: ${e.message || e}`);
+      setIsDocking(false);
     }
   };
 
@@ -176,7 +169,7 @@ export default function AnalysisWorkflow() {
             </div>
 
             <div style={{ background: 'rgba(0,209,255,0.05)', border: '1px solid rgba(0,209,255,0.2)', padding: '1rem', borderRadius: '0.75rem', marginBottom: '2rem' }}>
-              <p className="body-default" style={{ margin: 0 }}>Example: <span style={{ fontFamily: 'monospace', color: 'var(--accent-cyan)', cursor: 'pointer' }} onClick={() => setSmiles(mockSample)}>{mockSample} (Ibuprofen)</span></p>
+              <p className="body-default" style={{ margin: 0 }}>Example: <span style={{ fontFamily: 'monospace', color: 'var(--accent-cyan)', cursor: 'pointer' }} onClick={() => setSmiles(sampleSmiles)}>{sampleSmiles} (Ibuprofen)</span></p>
             </div>
 
             <PrimaryButton fullWidth onClick={validateMolecule} disabled={!smiles || isValidating}>
@@ -265,7 +258,7 @@ export default function AnalysisWorkflow() {
                 <div style={{ background: 'linear-gradient(to bottom right, rgba(255,255,255,0.8), rgba(248,250,252,0.5))', border: '2px solid var(--surface-gray)', borderRadius: '1rem', padding: '1.5rem', position: 'relative' }}>
                   <span className="uppercase-label">Mol. Weight</span>
                   <div style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', width: 8, height: 8, borderRadius: 4, background: 'var(--accent-purple)', boxShadow: '0 0 12px var(--accent-purple)' }} />
-                  <div className="stat-value" style={{ margin: '1rem 0' }}>{predictions.mw}</div>
+                  <div className="stat-value" style={{ margin: '1rem 0' }}>{predictions.mw ?? 'N/A'}</div>
                   <div style={{ background: 'rgba(108,99,255,0.15)', color: 'var(--accent-purple)', padding: '0.25rem 0.5rem', borderRadius: '0.5rem', display: 'inline-block', fontSize: '0.75rem', fontWeight: 600 }}>Drug-like</div>
                   <div style={{ width: '100%', height: 4, background: 'var(--surface-gray)', marginTop: '1rem', borderRadius: 2, overflow: 'hidden' }}>
                     <motion.div initial={{ width: 0 }} animate={{ width: '40%' }} style={{ height: '100%', background: 'var(--accent-purple)' }} />
@@ -355,3 +348,5 @@ export default function AnalysisWorkflow() {
     </div>
   );
 }
+
+

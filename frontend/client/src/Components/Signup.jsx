@@ -1,51 +1,30 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link as RouterLink } from "react-router-dom";
 import axios from "axios";
 import { Grid, Link, Button, Paper, TextField, Typography } from "@mui/material";
 
 function SignUp() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-
-  const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-
   const navigate = useNavigate();
 
   const handleSignup = (e) => {
     e.preventDefault();
 
     axios
-      .post("http://localhost:3001/signup", {
-        username: email, // backend expects username as email
+      .post("/api/signup", {
+        username: email,
         name,
         email,
-        password: "dummy" // backend needs a password field but any is ok
+        password: "dummy"
       })
       .then(() => {
-        alert("OTP sent to your email");
-        setOtp(""); // 🔥 IMPORTANT — clear old value
-        setOtpSent(true); // show OTP field
+        localStorage.setItem("pendingEmail", email);
+        navigate("/verify-otp", { state: { email } });
       })
-      .catch(() => {
-        alert("Email already exists.");
-      });
-  };
-
-  const handleVerifyOtp = (e) => {
-    e.preventDefault();
-
-    axios
-      .post("http://localhost:3001/verify-otp", {
-        username: email,
-        otp
-      })
-      .then(() => {
-        alert("OTP verified successfully!");
-        navigate("/login");
-      })
-      .catch(() => {
-        alert("Invalid OTP. Please try again.");
+      .catch((err) => {
+        const detail = err?.response?.data?.detail;
+        alert(detail || "Failed to send OTP.");
       });
   };
 
@@ -84,50 +63,32 @@ function SignUp() {
           Signup
         </Typography>
 
-        {!otpSent ? (
-          <form onSubmit={handleSignup}>
-            <TextField
-              style={row}
-              fullWidth
-              label="Enter Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+        <form onSubmit={handleSignup}>
+          <TextField
+            style={row}
+            fullWidth
+            label="Enter Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
 
-            <TextField
-              style={row}
-              fullWidth
-              label="Enter Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+          <TextField
+            style={row}
+            fullWidth
+            label="Enter Email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
 
-            <Button style={btnStyle} variant="contained" type="submit">
-              SEND OTP
-            </Button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp}>
-            <TextField
-              style={row}
-              fullWidth
-              label="Enter OTP"
-              type="text"
-              value={otp} // 🔥 OTP is now clean and controlled
-              onChange={(e) => setOtp(e.target.value)}
-            />
+          <Button style={btnStyle} variant="contained" type="submit">
+            SEND OTP
+          </Button>
+        </form>
 
-            <Button style={btnStyle} variant="contained" type="submit">
-              VERIFY OTP
-            </Button>
-          </form>
-        )}
-
-        {/* Login text with black/blue styling */}
         <p style={{ marginTop: "1.5rem", color: "black" }}>
           Already have an account?{" "}
-          <Link href="/login" style={{ color: "blue", fontWeight: "bold" }}>
+          <Link component={RouterLink} to="/login" style={{ color: "blue", fontWeight: "bold" }}>
             Login
           </Link>
         </p>

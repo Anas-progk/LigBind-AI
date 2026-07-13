@@ -1,11 +1,11 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
-from passlib.context import CryptContext
-import os, secrets
-import redis.asyncio as aioredis
+import os
+import secrets
+import hashlib
 from dotenv import load_dotenv
-from tasks import send_otp_email
+from tasks import send_otp_via_smtp
 from db import db
 from auth import create_access_token, verify_token
 from datetime import datetime
@@ -13,7 +13,6 @@ from datetime import datetime
 load_dotenv()
 app = FastAPI(title='Auth Backend (OTP-first, create on verify)')
 
-# Include ML Router
 from ml_engine.router import router as ml_router
 app.include_router(ml_router)
 
@@ -28,11 +27,9 @@ app.add_middleware(
     allow_headers=['*']
 )
 
-pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
-
 from redis_client import redis_client as redis
 
-OTP_EXP_SECONDS = 300  # 5 minutes
+OTP_EXP_SECONDS = 300
 
 class SignupModel(BaseModel):
     username: str
@@ -44,26 +41,29 @@ class OTPVerifyModel(BaseModel):
     username: str
     otp: str
 
+class ResendOtpModel(BaseModel):
+    username: str
+
 class LoginModel(BaseModel):
     username: str
     password: str
 
+
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return hashlib.sha256(password.encode('utf-8')).hexdigest()
+
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    return hash_password(plain) == hashed
 
-@app.post('/signup')
+
+@app.post('/api/signup')
 async def signup(payload: SignupModel):
-    # do NOT write user to MongoDB yet
-    # store temporary signup data in Redis and send OTP
     temp_key = f"tempsignup:{payload.username}"
     exists = await db['users'].find_one({'$or': [{'username': payload.username}, {'email': payload.email}]})
     if exists:
         raise HTTPException(status_code=400, detail='email or username already exists')
 
-    # save temp user (without hashed password) in redis
     await redis.hset(temp_key, mapping={
         'username': payload.username,
         'name': payload.name,
@@ -72,15 +72,38 @@ async def signup(payload: SignupModel):
     })
     await redis.expire(temp_key, OTP_EXP_SECONDS)
 
-    # generate OTP and store
-    otp = ''.join([str(secrets.randbelow(10)) for _ in range(6)])
+    otp = ''.join(str(secrets.randbelow(10)) for _ in range(6))
     await redis.setex(f'otp:{payload.username}', OTP_EXP_SECONDS, otp)
 
-    # send OTP email via Celery
-    send_otp_email.delay(payload.email, otp, f'Confirm your account, {payload.name}')
+    try:
+        send_otp_via_smtp(payload.email, otp, f'Confirm your account, {payload.name}')
+    except Exception as exc:
+        await redis.delete(temp_key)
+        await redis.delete(f'otp:{payload.username}')
+        raise HTTPException(status_code=500, detail=f'failed to send otp: {exc}')
+
     return {'ok': True, 'msg': 'otp sent'}
 
-@app.post('/verify-otp')
+
+@app.post('/api/resend-otp')
+async def resend_otp(payload: ResendOtpModel):
+    temp_key = f"tempsignup:{payload.username}"
+    temp = await redis.hgetall(temp_key)
+    if not temp:
+        raise HTTPException(status_code=400, detail='signup data expired or not found')
+
+    otp = ''.join(str(secrets.randbelow(10)) for _ in range(6))
+    await redis.setex(f'otp:{payload.username}', OTP_EXP_SECONDS, otp)
+
+    try:
+        send_otp_via_smtp(temp['email'], otp, f'Confirm your account, {temp["name"]}')
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f'failed to resend otp: {exc}')
+
+    return {'ok': True, 'msg': 'otp resent'}
+
+
+@app.post('/api/verify-otp')
 async def verify_otp(payload: OTPVerifyModel):
     stored = await redis.get(f'otp:{payload.username}')
     if not stored:
@@ -93,7 +116,6 @@ async def verify_otp(payload: OTPVerifyModel):
     if not temp:
         raise HTTPException(status_code=400, detail='signup data expired or not found')
 
-    # create user in mongodb
     hashed = hash_password(temp['password'])
     user_doc = {
         'username': temp['username'],
@@ -104,22 +126,20 @@ async def verify_otp(payload: OTPVerifyModel):
     }
     await db['users'].insert_one(user_doc)
 
-    # create redis copy
     await redis.hset(f"user:{temp['username']}", mapping={
         'username': temp['username'],
         'name': temp['name'],
         'email': temp['email']
     })
 
-    # cleanup temp keys
     await redis.delete(temp_key)
     await redis.delete(f'otp:{payload.username}')
 
     return {'ok': True, 'msg': 'user created'}
 
-@app.post('/login')
+
+@app.post('/api/login')
 async def login(payload: LoginModel):
-    # Login using email instead of username
     user = await db['users'].find_one({
         '$or': [
             {'username': payload.username},
@@ -130,9 +150,6 @@ async def login(payload: LoginModel):
     if not user:
         raise HTTPException(status_code=401, detail='user not found')
 
-    # IMPORTANT: Accept any password
-    # NO password verification
-
     token = create_access_token({
         'username': user['username'],
         'email': user['email']
@@ -141,7 +158,7 @@ async def login(payload: LoginModel):
     return {'ok': True, 'token': token}
 
 
-@app.get('/me')
+@app.get('/api/me')
 async def me(token: str):
     payload = verify_token(token)
     if not payload:
@@ -151,6 +168,8 @@ async def me(token: str):
         raise HTTPException(status_code=404, detail='user not found')
     rcopy = await redis.hgetall(f"user:{user['username']}")
     return {'username': user['username'], 'email': user['email'], 'name': user['name'], 'redis_copy': rcopy}
-@app.post("/logout")
+
+
+@app.post('/api/logout')
 async def logout():
-    return {"ok": True, "msg": "logged out"}
+    return {'ok': True, 'msg': 'logged out'}

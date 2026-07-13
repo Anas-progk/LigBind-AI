@@ -38,7 +38,7 @@ export default function CombinedPredictionPage() {
   }
   const predictLogP = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/logp", {
+      const res = await fetch("/api/logp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ smiles }),
@@ -54,7 +54,7 @@ export default function CombinedPredictionPage() {
 
   const predictPic50 = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/pic50", {
+      const res = await fetch("/api/pic50", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ smiles }),

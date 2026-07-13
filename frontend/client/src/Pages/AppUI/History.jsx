@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Search, Calendar, TrendingUp, Eye } from 'lucide-react';
 import GlassCard from './components/GlassCard';
 import './ui.css';
@@ -16,17 +16,17 @@ export default function History() {
       } catch (e) {
         setHistoryData([]);
       }
-    } else {
-      // Mock data if none exists
-      setHistoryData([
-        { id: 1, smiles: 'CC(C)Cc1ccc(cc1)C(C)C(O)=O', protein: 'Thrombin', affinity: '-8.2', efficiency: '0.38', date: '2023-11-20', status: 'var(--success)', mw: 342.4 },
-        { id: 2, smiles: 'CN1C=NC2=C1C(=O)N(C(=O)N2C)C', protein: 'Kinase', affinity: '-7.8', efficiency: '0.35', date: '2023-11-20', status: 'var(--success)', mw: 342.4 },
-        { id: 3, smiles: 'CC(=O)OC1=CC=CC=C1C(=O)O', protein: 'Protease', affinity: '-6.5', efficiency: '0.28', date: '2023-11-19', status: 'var(--warning)', mw: 342.4 }
-      ]);
+
     }
   }, []);
 
   const filteredData = historyData.filter(d => d.smiles.toLowerCase().includes(searchTerm.toLowerCase()) || d.protein.toLowerCase().includes(searchTerm.toLowerCase()));
+  const numericAffinities = historyData.map(d => Number(d.affinity)).filter(Number.isFinite);
+  const avgAffinity = numericAffinities.length
+    ? (numericAffinities.reduce((sum, value) => sum + value, 0) / numericAffinities.length).toFixed(2)
+    : 'N/A';
+  const completed = historyData.filter(h => h.status === 'var(--success)').length;
+  const successRate = historyData.length ? `${Math.round((completed / historyData.length) * 100)}%` : 'N/A';
 
   return (
     <div style={{ animation: 'fadeIn 0.5s' }}>
@@ -63,14 +63,14 @@ export default function History() {
         <GlassCard style={{ padding: '1rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <div className="stat-card-icon-container" style={{ color: 'var(--accent-purple)', background: 'rgba(108,99,255,0.1)' }}><TrendingUp size={24} /></div>
           <div>
-            <div className="stat-value">-7.3</div>
+            <div className="stat-value">{avgAffinity}</div>
             <div className="caption-small">Avg Affinity</div>
           </div>
         </GlassCard>
         <GlassCard style={{ padding: '1rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <div className="stat-card-icon-container" style={{ color: 'var(--success)', background: 'rgba(34,197,94,0.1)' }}><TrendingUp size={24} /></div>
           <div>
-            <div className="stat-value">66%</div>
+            <div className="stat-value">{successRate}</div>
             <div className="caption-small">Success Rate</div>
           </div>
         </GlassCard>
@@ -91,13 +91,19 @@ export default function History() {
             </tr>
           </thead>
           <tbody>
-            {filteredData.map((row, idx) => (
+            {filteredData.length === 0 ? (
+              <tr>
+                <td colSpan="8" className="body-default" style={{ textAlign: 'center', padding: '2rem' }}>
+                  No real docking history yet.
+                </td>
+              </tr>
+            ) : filteredData.map((row, idx) => (
               <tr key={row.id} style={{ animation: `fadeIn 0.5s ease forwards ${idx * 0.05}s`, opacity: 0 }}>
                 <td style={{ fontFamily: 'monospace', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.smiles}</td>
                 <td>{row.protein}</td>
                 <td style={{ fontWeight: 600 }}>{row.affinity} <span className="caption-small">kcal/mol</span></td>
-                <td>{row.mw || 342.4}</td>
-                <td>{row.efficiency}</td>
+                <td>{row.mw ?? 'N/A'}</td>
+                <td>{row.efficiency ?? 'N/A'}</td>
                 <td className="body-default">{row.date}</td>
                 <td><div style={{ width: 12, height: 12, borderRadius: 6, background: row.status }} /></td>
                 <td>
@@ -113,3 +119,4 @@ export default function History() {
     </div>
   );
 }
+

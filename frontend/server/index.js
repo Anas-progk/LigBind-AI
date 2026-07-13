@@ -1,4 +1,4 @@
-require("dotenv").config(); // load .env first
+require("dotenv").config();
 
 const express = require("express");
 const mongoose = require("mongoose");
@@ -19,14 +19,11 @@ app.use(
   })
 );
 
-// -------- MongoDB Connection --------
 mongoose
   .connect("mongodb://127.0.0.1:27017/employeeDB")
   .then(() => console.log("MongoDB connected"))
   .catch((err) => console.log(err));
 
-// -------- Email Transporter --------
-// IMPORTANT: Use Gmail APP PASSWORD in .env -> EMAIL_PASS=xxxxxxxxxxxxxxxx
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
@@ -35,7 +32,6 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-// -------- REGISTER + SEND OTP --------
 app.post("/register", async (req, res) => {
   try {
     const { name, email } = req.body;
@@ -70,7 +66,6 @@ app.post("/register", async (req, res) => {
   }
 });
 
-// -------- VERIFY OTP --------
 app.post("/verify-otp", async (req, res) => {
   const { email, otp } = req.body;
 
@@ -86,7 +81,6 @@ app.post("/verify-otp", async (req, res) => {
   res.json("Verified Successfully");
 });
 
-// -------- RESEND OTP --------
 app.post("/resend-otp", async (req, res) => {
   const { email } = req.body;
   const user = await EmployeeModel.findOne({ email });
@@ -110,17 +104,16 @@ app.post("/resend-otp", async (req, res) => {
 app.post("/send-otp", async (req, res) => {
   try {
     const { email } = req.body;
+    console.log("Received email:", email);
 
-    console.log("Received email:", email);  // Check request
-
-    const otp = Math.floor(100000 + Math.random() * 900000); // 6-digit OTP
-    console.log("Generated OTP:", otp); // Check OTP
+    const otp = Math.floor(100000 + Math.random() * 900000);
+    console.log("Generated OTP:", otp);
 
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
         user: process.env.EMAIL,
-        pass: process.env.PASS,
+        pass: process.env.EMAIL_PASS,
       },
     });
 
@@ -135,20 +128,16 @@ app.post("/send-otp", async (req, res) => {
       if (error) {
         console.log("Error sending email:", error);
         return res.status(500).json({ message: "Failed to send OTP", error });
-      } else {
-        console.log("Email sent:", info.response);
-        return res.status(200).json({ message: "OTP sent successfully", otp });
       }
+      console.log("Email sent:", info.response);
+      return res.status(200).json({ message: "OTP sent successfully", otp });
     });
-
   } catch (err) {
     console.log("Error:", err);
     res.status(500).json({ message: "Server Error" });
   }
 });
 
-
-// -------- LOGIN (No OTP needed) --------
 app.post("/login", async (req, res) => {
   const { email } = req.body;
 
@@ -170,7 +159,6 @@ app.post("/login", async (req, res) => {
   }
 });
 
-// -------- GET USER INFO --------
 app.get("/user", async (req, res) => {
   const userId = req.cookies.user;
   if (!userId) return res.status(401).json({ user: null });
@@ -179,10 +167,9 @@ app.get("/user", async (req, res) => {
   res.json({ user });
 });
 
-// -------- LOGOUT --------
 app.post("/logout", (req, res) => {
   res.clearCookie("user");
   return res.status(200).json("Logged out");
 });
 
-app.listen(3001, () => console.log("Server running on port 3001"));
+app.listen(3002, () => console.log("Server running on port 3002"));

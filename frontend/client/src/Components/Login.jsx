@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link as RouterLink } from "react-router-dom";
 import axios from "axios";
 import { Grid, Link, Button, Paper, TextField, Typography } from "@mui/material";
 
@@ -12,9 +12,9 @@ function Login({ setIsLoggedIn }) {
     e.preventDefault();
 
     axios
-      .post("http://localhost:3001/login", {
+      .post("/api/login", {
         username: emailOrUsername,
-        password: password // any password allowed
+        password: password
       })
       .then((res) => {
         if (res.data.ok) {
@@ -28,7 +28,6 @@ function Login({ setIsLoggedIn }) {
       })
       .catch((err) => {
         if (err.response) {
-          // ❗ backend says user not found
           if (err.response.status === 401) {
             alert("User not found. Please sign up first.");
           } else {
@@ -92,9 +91,8 @@ function Login({ setIsLoggedIn }) {
         </form>
 
         <p style={{ marginTop: "1.5rem", color: "black" }}>
-          Don't have an account? <Link href="/signup">Sign Up</Link>
+          Don't have an account? <Link component={RouterLink} to="/signup">Sign Up</Link>
         </p>
-
       </Paper>
     </Grid>
   );

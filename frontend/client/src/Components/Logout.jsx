@@ -8,7 +8,7 @@ function Logout({ setIsLoggedIn }) {
 
   const handleLogout = () => {
     axios
-      .post("http://localhost:3001/logout")
+      .post("/api/logout")
       .then((res) => {
         if (res.status === 200) {
           localStorage.removeItem("token");
